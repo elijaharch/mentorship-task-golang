@@ -7,15 +7,15 @@ import (
 )
 
 type calculationRequest struct {
-	A         float64          `json:"a"`
-	B         float64          `json:"b"`
+	A         *float64         `json:"a"`
+	B         *float64         `json:"b"`
 	Operation domain.Operation `json:"operation"`
 }
 
 func (r calculationRequest) toInput() domain.Input {
 	return domain.Input{
-		A:         r.A,
-		B:         r.B,
+		A:         *r.A,
+		B:         *r.B,
 		Operation: r.Operation,
 	}
 }
@@ -42,8 +42,8 @@ func newCalculationResponse(c domain.Calculation) calculationResponse {
 
 type listResponse struct {
 	Items  []calculationResponse `json:"items"`
-	Limit  int                   `json:"limit"`
-	Offset int                   `json:"offset"`
+	Limit  int32                 `json:"limit"`
+	Offset int32                 `json:"offset"`
 }
 
 func newListResponse(

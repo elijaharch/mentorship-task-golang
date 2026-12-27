@@ -4,14 +4,14 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"strconv"
 	"time"
 )
 
 type Config struct {
 	Environment string
 	Log         LogConfig
-	Database    DBConfig
+	NATSURL     string
+	GRPCAddress string
 	Server      ServerConfig
 }
 
@@ -43,20 +43,25 @@ func Load() *Config {
 			Level:  getEnv("LOG_LEVEL", "info"),
 			Format: getEnv("LOG_FORMAT", "text"),
 		},
-		Database: DBConfig{
-			Host:     getEnv("DB_HOST", "localhost"),
-			Port:     getEnv("DB_PORT", "5432"),
-			User:     getEnv("DB_USER", "postgres"),
-			Password: getEnv("DB_PASSWORD", ""),
-			Name:     getEnv("DB_NAME", "mentorship-task-golang"),
-			SSLMode:  getEnv("DB_SSLMODE", "disable"),
-		},
+		NATSURL:     getEnv("NATS_URL", "nats://localhost:4222"),
+		GRPCAddress: getEnv("GRPC_ADDRESS", "localhost:50051"),
 		Server: ServerConfig{
 			Port:            getEnv("PORT", "8080"),
 			ReadTimeout:     getEnvAsDuration("SERVER_READ_TIMEOUT", "10s"),
 			WriteTimeout:    getEnvAsDuration("SERVER_WRITE_TIMEOUT", "10s"),
 			ShutdownTimeout: getEnvAsDuration("SERVER_SHUTDOWN_TIMEOUT", "60s"),
 		},
+	}
+}
+
+func LoadDatabase() DBConfig {
+	return DBConfig{
+		Host:     getEnv("DB_HOST", "localhost"),
+		Port:     getEnv("DB_PORT", "5432"),
+		User:     getEnv("DB_USER", "postgres"),
+		Password: getEnv("DB_PASSWORD", ""),
+		Name:     getEnv("DB_NAME", "mentorship-task-golang"),
+		SSLMode:  getEnv("DB_SSLMODE", "disable"),
 	}
 }
 
@@ -69,16 +74,6 @@ func (c *DBConfig) DSN() string {
 func getEnv(key, defaultValue string) string {
 	if value := os.Getenv(key); value != "" {
 		return value
-	}
-	return defaultValue
-}
-
-func getEnvAsInt(key string, defaultValue int) int {
-	if value := os.Getenv(key); value != "" {
-		if intValue, err := strconv.Atoi(value); err == nil {
-			return intValue
-		}
-		log.Printf("Warning: Invalid integer value for %s: %s, using default: %d", key, value, defaultValue)
 	}
 	return defaultValue
 }

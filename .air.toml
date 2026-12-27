@@ -1,9 +1,8 @@
 [build]
- cmd = "go build -o tmp/server cmd/server/main.go"
+ cmd = "go build -o tmp/server ./cmd/gateway"
  entrypoint = "tmp/server"
  include_ext = ["go"]
  exclude_dir = ["vendor"]
- run_after_build = "chmod -x main"
 
 [color]
 main = "magenta"

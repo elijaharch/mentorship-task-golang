@@ -3,6 +3,8 @@ ifneq (,$(wildcard .env))
 	export
 endif
 
+OUT_DIR ?= bin
+
 .PHONY: all
 all: lint test
 
@@ -44,8 +46,11 @@ dev:
 .PHONY: build
 build:
 	@mkdir -p $(OUT_DIR)
-	go build -o $(OUT_BIN) ./cmd/$(APP_NAME)
-	@echo "Built: $(OUT_BIN)"
+	go build -o $(OUT_DIR)/ ./cmd/gateway ./cmd/persistence
+
+.PHONY: proto
+proto:
+	protoc --go_out=paths=source_relative:. --go-grpc_out=paths=source_relative:. api/calculation/v1/calculation.proto
 
 .PHONY: clean
 clean:
@@ -57,11 +62,11 @@ test:
 
 .PHONY: test-integration
 test-integration:
-	@go test -tags integration ./test/integration/...
+	@go test -count=1 -tags integration ./test/integration/...
 
 .PHONY: run
 run:
-	@go run cmd/server/main.go
+	docker compose up --build
 
 .PHONY: fmt
 fmt:

@@ -1,48 +1,82 @@
 services:
-  app:
-    build: .
+  gateway:
+    build:
+      context: .
+      args:
+        SERVICE: gateway
     ports:
-      - "8080:8080"
+      - "${PORT:-8080}:8080"
     environment:
-      DB_HOST: database
-      DB_PORT: 5432
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      DB_NAME: mentorship-db
-      DB_SSLMODE: disable
       PORT: 8080
-      LOG_LEVEL: info
+      NATS_URL: nats://nats:4222
+      GRPC_ADDRESS: persistence:50051
       LOG_FORMAT: json
     depends_on:
-      database:
+      persistence:
         condition: service_healthy
-    restart: unless-stopped
-  database:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: mentorship-db
-    ports:
-      - "5433:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
       interval: 2s
       timeout: 2s
       retries: 20
     restart: unless-stopped
+
+  persistence:
+    build:
+      context: .
+      args:
+        SERVICE: persistence
+    environment:
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-mentorship-db}
+      DB_SSLMODE: disable
+      NATS_URL: nats://nats:4222
+      GRPC_ADDRESS: ":50051"
+      LOG_FORMAT: json
+    depends_on:
+      database:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "50051"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    restart: unless-stopped
+
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-mentorship-db}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5435}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    restart: unless-stopped
+
   nats:
     image: nats:2.14.5-alpine
-    container_name: nats-server
     ports:
-      - "4222:4222" # Client port
-      - "8222:8222" # HTTP monitoring port
-    command: ["-js", "-sd", "/data"]
-    volumes:
-      - nats_data:/data
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+    command: ["-m", "8222"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8222/healthz"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
     restart: unless-stopped
+
 volumes:
   pgdata:
-  nats_data:
