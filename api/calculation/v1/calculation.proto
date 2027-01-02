@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package calculation.v1;
+
+option go_package = "github.com/elijaharch/mentorship-task-golang/api/calculation/v1;calculationv1";
+
+import "google/protobuf/timestamp.proto";
+
+service CalculationService {
+  rpc GetCalculation(GetCalculationRequest) returns (GetCalculationResponse);
+  rpc ListCalculations(ListCalculationsRequest) returns (ListCalculationsResponse);
+}
+
+message GetCalculationRequest {
+  int64 id = 1;
+}
+
+message GetCalculationResponse {
+  Calculation calculation = 1;
+}
+
+message ListCalculationsRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+message ListCalculationsResponse {
+  repeated Calculation items = 1;
+}
+
+message Calculation {
+  int64 id = 1;
+  double a = 2;
+  double b = 3;
+  string operation = 4;
+  double result = 5;
+  google.protobuf.Timestamp created_at = 6;
+}

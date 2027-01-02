@@ -40,9 +40,9 @@ func Open(ctx context.Context, cfg config.DBConfig) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-func Migrate(ctx context.Context, pool *pgxpool.Pool, migrationsFS fs.FS) error {
+func Migrate(ctx context.Context, pool *pgxpool.Pool, migrationsFS fs.FS) (err error) {
 	db := stdlib.OpenDBFromPool(pool)
-	defer db.Close()
+	defer func() { err = errors.Join(err, db.Close()) }()
 
 	goose.SetBaseFS(migrationsFS)
 	defer goose.SetBaseFS(nil)

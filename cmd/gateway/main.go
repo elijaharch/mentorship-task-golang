@@ -8,14 +8,15 @@ import (
 	"os/signal"
 	"syscall"
 
+	pb "github.com/elijaharch/mentorship-task-golang/api/calculation/v1"
 	"github.com/elijaharch/mentorship-task-golang/internal/config"
-	"github.com/elijaharch/mentorship-task-golang/internal/db"
 	"github.com/elijaharch/mentorship-task-golang/internal/feature/calculation/handler"
-	"github.com/elijaharch/mentorship-task-golang/internal/feature/calculation/repository"
-	"github.com/elijaharch/mentorship-task-golang/internal/feature/calculation/service"
+	"github.com/elijaharch/mentorship-task-golang/internal/feature/calculation/remote"
 	"github.com/elijaharch/mentorship-task-golang/internal/logger"
 	"github.com/elijaharch/mentorship-task-golang/internal/server"
-	"github.com/elijaharch/mentorship-task-golang/migrations"
+	"github.com/nats-io/nats.go"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
@@ -34,20 +35,23 @@ func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	database, err := db.Open(ctx, cfg.Database)
+	nc, err := nats.Connect(cfg.NATSURL, nats.MaxReconnects(-1), nats.ReconnectBufSize(-1))
 	if err != nil {
-		return fmt.Errorf("open database: %w", err)
+		return fmt.Errorf("connect to NATS: %w", err)
 	}
-	defer database.Close()
+	defer nc.Close()
 
-	log.Info("applying migrations")
-	if err := db.Migrate(ctx, database, migrations.FS); err != nil {
-		return err
+	conn, err := grpc.NewClient(cfg.GRPCAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("create gRPC client: %w", err)
 	}
+	defer func() {
+		if err := conn.Close(); err != nil {
+			log.Warn("close gRPC connection", "err", err)
+		}
+	}()
 
-	calcRepo := repository.New(database)
-	calcSvc := service.New(calcRepo)
-
+	calcSvc := remote.NewClient(nc, pb.NewCalculationServiceClient(conn))
 	router := server.NewRouter(server.Handlers{
 		Calculation: handler.New(calcSvc, log),
 	}, log)

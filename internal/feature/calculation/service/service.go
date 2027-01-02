@@ -9,6 +9,7 @@ import (
 
 type CalculationRepository interface {
 	Create(ctx context.Context, calc domain.Calculation) (domain.Calculation, error)
+	List(ctx context.Context, opts domain.ListOptions) ([]domain.Calculation, error)
 	Get(ctx context.Context, id int64) (domain.Calculation, error)
 	Update(ctx context.Context, id int64, calc domain.Calculation) (domain.Calculation, error)
 	Delete(ctx context.Context, id int64) error
@@ -93,4 +94,8 @@ func newCalculation(input domain.Input) (domain.Calculation, error) {
 	}
 
 	return calc, nil
+}
+
+func (s *CalculationService) List(ctx context.Context, opts domain.ListOptions) ([]domain.Calculation, error) {
+	return s.repo.List(ctx, opts)
 }

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -71,6 +72,11 @@ func (h *Handler) writeServiceError(
 	err error,
 ) {
 	switch {
+	case errors.Is(err, domain.ErrUnavailable):
+		h.logger.ErrorContext(r.Context(), action+" failed", "err", err)
+		h.writeError(w, r, http.StatusServiceUnavailable, "unavailable", "persistence unavailable")
+	case errors.Is(err, context.DeadlineExceeded):
+		h.writeError(w, r, http.StatusGatewayTimeout, "timeout", "persistence timeout")
 	case errors.Is(err, domain.ErrNotFound):
 		h.writeError(
 			w,

@@ -12,6 +12,7 @@ import (
 
 type DBTX interface {
 	Exec(ctx context.Context, query string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, query string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, query string, args ...any) pgx.Row
 }
 
@@ -49,7 +50,7 @@ func (r *CalculationRepository) Get(ctx context.Context, id int64) (domain.Calcu
 	const query = `
 		SELECT id, a, b, operation, result, created_at
 		FROM numbers
-		WHERE id=$1`
+		WHERE id = $1::bigint`
 
 	var calc domain.Calculation
 	err := r.db.QueryRow(ctx,
@@ -78,7 +79,7 @@ func (r *CalculationRepository) Update(ctx context.Context, id int64, calc domai
 	const query = `
 		UPDATE numbers
 		SET a=$1, b=$2, operation=$3, result=$4
-		WHERE id=$5
+		WHERE id = $5::bigint
 		RETURNING id, a, b, operation, result, created_at`
 
 	err := r.db.QueryRow(ctx,
@@ -109,7 +110,7 @@ func (r *CalculationRepository) Update(ctx context.Context, id int64, calc domai
 func (r *CalculationRepository) Delete(ctx context.Context, id int64) error {
 	const query = `
 		DELETE FROM numbers
-		WHERE id = $1`
+		WHERE id = $1::bigint`
 
 	commandTag, err := r.db.Exec(ctx, query, id)
 	if err != nil {
@@ -120,4 +121,17 @@ func (r *CalculationRepository) Delete(ctx context.Context, id int64) error {
 	}
 
 	return nil
+}
+
+func (r *CalculationRepository) List(ctx context.Context, opts domain.ListOptions) ([]domain.Calculation, error) {
+	const query = `
+		SELECT id, a, b, operation, result, created_at
+		FROM numbers
+		ORDER BY id DESC
+		LIMIT $1 OFFSET $2`
+	rows, err := r.db.Query(ctx, query, opts.Limit, opts.Offset)
+	if err != nil {
+		return nil, fmt.Errorf("list calculations: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Calculation])
 }
